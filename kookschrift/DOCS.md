@@ -30,3 +30,9 @@ Kies in de versie bij Claude Instellingen > Bewaar kopie, en hier Instellingen >
 
 ## Updaten
 Een nieuwe versie op GitHub verschijnt vanzelf als update in Home Assistant. Je recepten en foto's staan in de gegevensmap van de app en gaan mee in de back-ups van Home Assistant.
+
+## Privacy en beveiliging
+- De broncode op GitHub is openbaar, je recepten en foto's niet. Die staan alleen in de gegevensmap van de app op jouw Home Assistant.
+- De app is alleen bereikbaar via Home Assistant, voor iedereen die daar kan inloggen. Er gaat geen poort open.
+- Alleen als je een recept laat inlezen, gaat die tekst of foto naar Claude (Anthropic).
+- In de gegevensmap staat onder `kopie` een dagelijkse kopie van de laatste zeven dagen.

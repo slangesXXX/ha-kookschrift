@@ -1,5 +1,24 @@
 # Wijzigingen
 
+## 1.2.0
+Beveiliging
+- Alleen de eigen scripts van de app mogen draaien en de pagina haalt niets meer van andere websites, ook geen lettertypen
+- De server draait niet meer als beheerder en weigert verzoeken vanaf andere websites
+- Links inlezen: alleen openbare websites, met een tijdslimiet, en bestand tegen kwaadaardige pagina's
+- Nieuwe versie van de pdf-lezer, en strengere controle op reservekopieën en foto's
+
+Betrouwbaarheid
+- Dagelijkse kopie van je recepten (zeven dagen) en automatisch herstel als het bestand beschadigd raakt
+- Valt de verbinding weg, dan loopt alles door en worden wijzigingen daarna alsnog bewaard
+- Foto's van verwijderde recepten worden na 30 dagen opgeruimd
+
+Verbeterd
+- Notities en boodschappen raken niet meer kwijt als het scherm tijdens het typen ververst
+- Tijden als "1,5 uur" en "1½ uur" geven de juiste timer, en "klaar om" werkt ook na middernacht
+- Een half aangepast recept wordt niet meer ongemerkt overschreven
+- Reservekopie bevat ook je winkels, en op een tablet bewaar je hem via het deelmenu
+- Accenten op oudere websites worden goed gelezen
+
 ## 1.1.1
 - Voedingswaarde bij alle voorbeeldrecepten
 - Bij een schatting staat met welke aannames is gerekend
