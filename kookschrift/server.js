@@ -8,6 +8,9 @@ let db=Object.fromEntries(COL.map(c=>[c,{}]));
 if(fs.existsSync(DBF)){try{db={...db,...JSON.parse(fs.readFileSync(DBF,'utf8'))}}catch(e){const k=DBF+'.kapot-'+Date.now();fs.copyFileSync(DBF,k);console.error('Database onleesbaar, kopie bewaard als',k);process.exit(1)}}
 let rev=Date.now();
 const bewaar=()=>{rev=Math.max(rev+1,Date.now());fs.writeFileSync(DBF+'.tmp',JSON.stringify(db));fs.renameSync(DBF+'.tmp',DBF)};
+/* Aanvulling: vult alleen de voedingswaarde in bij recepten die er nog geen hebben en ruimt zichzelf daarna op */
+function vulAan(){const a=db.instellingen.aanvulling;if(!a)return;for(const[id,v]of Object.entries(a.voeding||{})){const r=Object.hasOwn(db.recepten,id)&&db.recepten[id];if(r&&!r.nutri&&v&&typeof v==='object')r.nutri=v}delete db.instellingen.aanvulling;bewaar()}
+vulAan();
 const opties=()=>{try{return JSON.parse(fs.readFileSync(path.join(DATA,'options.json'),'utf8'))}catch{return{}}};
 const ok=(r,d,c=200)=>{r.writeHead(c,{'content-type':'application/json','cache-control':'no-store'});r.end(JSON.stringify(d))};
 class Fout extends Error{constructor(c,m){super(m);this.c=c}}
@@ -45,7 +48,7 @@ const server=http.createServer(async(q,r)=>{try{
   const u=new URL(q.url,'http://x'),p=decodeURIComponent(u.pathname).replace(/^\/+/,'/'),m=q.method;let g;
   if(p==='/api/status')return ok(r,{claude:!!opties().anthropic_api_key,ha:!!TOKEN});
   if(p==='/api/db'&&m==='GET')return ok(r,+u.searchParams.get('rev')===rev?{rev}:{rev,db});
-  if(g=p.match(/^\/api\/db\/(\w+)\/([\w.~:@+-]{1,200})$/)){const[,c,id]=g;if(!COL.includes(c)||/^__/.test(id))throw new Fout(400,'Onbekend');if(m==='PUT'){const d=await json(q,3e5);if(!d||typeof d!=='object'||Array.isArray(d))throw new Fout(400,'Ongeldige gegevens');db[c][id]=d}else if(m==='DELETE')delete db[c][id];else throw new Fout(405,'Kan niet');bewaar();return ok(r,{rev})}
+  if(g=p.match(/^\/api\/db\/(\w+)\/([\w.~:@+-]{1,200})$/)){const[,c,id]=g;if(!COL.includes(c)||/^__/.test(id))throw new Fout(400,'Onbekend');if(m==='PUT'){const d=await json(q,3e5);if(!d||typeof d!=='object'||Array.isArray(d))throw new Fout(400,'Ongeldige gegevens');db[c][id]=d;vulAan()}else if(m==='DELETE')delete db[c][id];else throw new Fout(405,'Kan niet');bewaar();return ok(r,{rev})}
   if(p==='/api/foto'&&m==='POST'){const b=await lees(q,32e6),t=b[0]===0xff&&b[1]===0xd8?'jpg':b[0]===0x89&&b[1]===0x50?'png':b.subarray(8,12).toString()==='WEBP'?'webp':null;if(!t)throw new Fout(415,'Alleen jpg, png of webp');const id=crypto.createHash('sha256').update(b).digest('hex').slice(0,32)+'.'+t;fs.writeFileSync(path.join(BLOB,id),b);return ok(r,{id})}
   if((g=p.match(/^\/foto\/([0-9a-f]{32}\.(jpg|png|webp))$/))&&m==='GET'){const f=path.join(BLOB,g[1]);if(!fs.existsSync(f))throw new Fout(404,'Niet gevonden');r.writeHead(200,{'content-type':'image/'+(g[2]==='jpg'?'jpeg':g[2]),'cache-control':'max-age=31536000, immutable'});return fs.createReadStream(f).pipe(r)}
   if(p==='/api/pagina'&&m==='POST')return ok(r,{tekst:await pagina(String((await json(q)).url))});
