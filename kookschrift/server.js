@@ -1,6 +1,6 @@
 // Kookschrift voor Home Assistant: kleine server zonder externe pakketten.
 const http=require('http'),https=require('https'),fs=require('fs'),path=require('path'),dns=require('dns').promises,net=require('net'),crypto=require('crypto');
-const DATA=process.env.DATA_DIR||'/data',PORT=+process.env.PORT||8099,TOKEN=process.env.SUPERVISOR_TOKEN||'',HA=process.env.HA_API||'http://supervisor/core/api',AI=process.env.AI_API||'https://api.anthropic.com',TEST=!!process.env.TEST_LOKAAL;
+const DATA=process.env.DATA_DIR||'/data',PORT=+process.env.PORT||8099,TOKEN=process.env.SUPERVISOR_TOKEN||'',HA=process.env.HA_API||'http://supervisor/core/api',AI=process.env.AI_API||'https://api.anthropic.com',GH=process.env.GH_API||'https://api.github.com',TEST=!!process.env.TEST_LOKAAL;
 const WWW=path.join(__dirname,'www'),DBF=path.join(DATA,'kookschrift.json'),BLOB=path.join(DATA,'fotos'),KOPIE=path.join(DATA,'kopie');
 const DAG=864e5,COL=['recepten','boeken','boodschappen','timers','producten','instellingen'];
 class Fout extends Error{constructor(c,m){super(m);this.c=c}}
@@ -11,7 +11,7 @@ for(const d of[BLOB,KOPIE])fs.mkdirSync(d,{recursive:true});
 /* De instellingen veranderen alleen met een herstart, dus één keer lezen is genoeg */
 let OPT={};try{OPT=JSON.parse(fs.readFileSync(path.join(DATA,'options.json'),'utf8'))}catch{}
 /* Na het lezen van de instellingen is beheer van de container niet meer nodig: ga verder als gewone gebruiker */
-function zonderRoot(){if(process.platform==='win32'||process.getuid()!==0)return;const u=1000;try{const geef=f=>{if(fs.lstatSync(f).uid!==u)fs.lchownSync(f,u,u)};geef(DATA);for(const f of fs.readdirSync(DATA))if(f.startsWith('kookschrift.json'))geef(path.join(DATA,f));for(const d of[BLOB,KOPIE]){geef(d);for(const f of fs.readdirSync(d))geef(path.join(d,f))}process.setgroups([]);process.setgid(u);process.setuid(u)}catch(e){console.error('Draait als beheerder verder:',e.message)}}
+function zonderRoot(){if(process.platform==='win32'||process.getuid()!==0)return;const u=1000;try{const geef=f=>{if(fs.lstatSync(f).uid!==u)fs.lchownSync(f,u,u)};geef(DATA);for(const f of fs.readdirSync(DATA))if(/^(kookschrift|delen)\.json/.test(f))geef(path.join(DATA,f));for(const d of[BLOB,KOPIE]){geef(d);for(const f of fs.readdirSync(d))geef(path.join(d,f))}process.setgroups([]);process.setgid(u);process.setuid(u)}catch(e){console.error('Draait als beheerder verder:',e.message)}}
 zonderRoot();
 const lees1=f=>{const j=JSON.parse(fs.readFileSync(f,'utf8'));if(!isObj(j))throw new Error('geen gegevens');return Object.fromEntries(COL.map(c=>[c,isObj(j[c])?j[c]:{}]))};
 const kopieen=()=>fs.readdirSync(KOPIE).filter(f=>/^\d{4}-\d\d-\d\d\.json$/.test(f)).sort();
@@ -93,6 +93,42 @@ function claude({prompt,images=[],quick}){
   const id=crypto.randomUUID(),c=new AbortController(),t={klaar:false,c};taken.set(id,t);setTimeout(()=>{c.abort();taken.delete(id)},6e5).unref();
   (async()=>{const r=await fetch(AI+'/v1/messages',{method:'POST',signal:c.signal,headers:{'x-api-key':OPT.anthropic_api_key,'anthropic-version':'2023-06-01','content-type':'application/json'},body:JSON.stringify({model:OPT.claude_model||'claude-sonnet-5-5',max_tokens:quick?1500:12000,messages:[{role:'user',content:[...images.map(d=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:d}})),{type:'text',text:prompt}]}]})});const j=await r.json().catch(()=>({}));if(!r.ok){console.error('Claude:',r.status,String(j.error?.message||'').slice(0,300));throw{code:r.status===429?'rate_limited':r.status===401||r.status===403?'sleutel':'upstream_error'}}t.text=(j.content||[]).filter(x=>x.type==='text').map(x=>x.text).join('');if(j.stop_reason==='max_tokens')t.kort=true})().catch(e=>{t.fout=typeof e?.code==='string'&&/^(rate_limited|sleutel)$/.test(e.code)?e.code:'upstream_error'}).finally(()=>{t.klaar=true});return{id}}
 
+/* ---------- Delen: versleuteld op een aparte GitHub-pagina, de sleutel staat alleen in de link ---------- */
+const DELF=path.join(DATA,'delen.json'),LEES=path.join(__dirname,'lezen.html'),REPO=String(OPT.deel_repo||'').trim().replace(/^https:\/\/github\.com\//i,'').replace(/(\.git)?\/?$/,''),GHT=String(OPT.github_token||'').trim();
+const deelKan=/^[\w-]{1,39}\/[\w.-]{1,100}$/.test(REPO)&&!!GHT;
+let delen={};try{const j=JSON.parse(fs.readFileSync(DELF,'utf8'));if(isObj(j))delen=j}catch{}
+const bewaarDelen=()=>{fs.writeFileSync(DELF+'.tmp',JSON.stringify(delen),{mode:0o600});fs.renameSync(DELF+'.tmp',DELF)};
+const deelAdres=()=>{const[o,n]=REPO.split('/'),h=o.toLowerCase()+'.github.io';return'https://'+h+'/'+(n.toLowerCase()===h?'':n+'/')};
+const GHF={401:'De GitHub-sleutel klopt niet of is verlopen. Vul een nieuwe in bij de configuratie van Kookschrift.',403:'De GitHub-sleutel mag niet schrijven. Geef hem bij Contents de toegang Read and write.',404:'De GitHub-repository voor delen is niet gevonden. Controleer de naam, en of de sleutel er toegang toe heeft.'};
+async function gh(m,p,b){let r;try{r=await fetch(GH+'/repos/'+REPO+p,{method:m,headers:{authorization:'Bearer '+GHT,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28','user-agent':'kookschrift',...(b?{'content-type':'application/json'}:{})},body:b?JSON.stringify(b):undefined,signal:AbortSignal.timeout(60000)})}catch{throw new Fout(502,'GitHub is niet bereikbaar. Probeer het later opnieuw.')}return{s:r.status,j:await r.json().catch(()=>({}))}}
+const ghFout=x=>{console.error('GitHub:',x.s,String(x.j.message||'').slice(0,200));return new Fout(502,GHF[x.s]||'GitHub gaf een fout ('+x.s+'). Probeer het later opnieuw.')};
+const blobSha=b=>crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
+async function ghZet(p,b){for(let i=0;i<3;i++){const n=await gh('GET','/contents/'+p);if(n.s===200&&n.j.sha===blobSha(b))return;if(n.s!==200&&n.s!==404)throw ghFout(n);const x=await gh('PUT','/contents/'+p,{message:'Bijgewerkt',content:b.toString('base64'),...(n.s===200?{sha:n.j.sha}:{})});if(x.s===200||x.s===201)return;if(x.s!==409&&x.s!==422)throw ghFout(x);await new Promise(ok=>setTimeout(ok,700))}throw new Fout(502,'GitHub was bezig. Probeer het opnieuw.')}
+async function ghWeg(p){const n=await gh('GET','/contents/'+p);if(n.s===404)return;if(n.s!==200)throw ghFout(n);const x=await gh('DELETE','/contents/'+p,{message:'Niet meer gedeeld',sha:n.j.sha});if(x.s!==200&&x.s!==404)throw ghFout(x)}
+/* Het pad telt mee in de versleuteling, dus bestanden zijn niet onderling te verwisselen */
+const slot=(b,k,naam)=>{const iv=crypto.randomBytes(12),c=crypto.createCipheriv('aes-256-gcm',Buffer.from(k,'base64url'),iv);c.setAAD(Buffer.from(naam));return Buffer.concat([iv,c.update(b),c.final(),c.getAuthTag()])};
+/* Alleen het recept zelf gaat mee. Notities, sterren, wanneer je kookte en foto's van het origineel blijven thuis. */
+const FOTO=/^[0-9a-f]{32}\.(jpg|png|webp)$/,WEL=['title','desc','servings','unit','level','source','url','color','books','tags','tools','scene','created','ings','nutri'];
+function schoon(r){const o={};for(const k of WEL)if(r[k]!==undefined)o[k]=r[k];o.photos=(Array.isArray(r.photos)?r.photos:[]).filter(f=>FOTO.test(f));o.steps=(Array.isArray(r.steps)?r.steps:[]).filter(isObj).map(s=>({...s,photos:(Array.isArray(s.photos)?s.photos:[]).filter(f=>FOTO.test(f))}));return o}
+function inhoud(d){const e=Object.entries(db.recepten).filter(([id,r])=>isObj(r)&&(d.soort==='alles'||(d.soort==='recept'?id===d.ref:Array.isArray(r.books)&&r.books.includes(d.ref)))).map(([id,r])=>[id,schoon(r)]);if(!e.length)return null;const weg=isObj(db.instellingen.app?.weg)?db.instellingen.app.weg:{};return{kookschrift:1,soort:d.soort,ref:d.ref,titel:d.titel,recepten:Object.fromEntries(e),boeken:d.soort==='recept'?{}:db.boeken,weg:Object.fromEntries(Object.keys(weg).filter(k=>k.startsWith('boek-')).map(k=>[k,true]))}}
+async function stuurDeel(id){const d=delen[id],i=inhoud(d);if(!i)return false;const tekst=JSON.stringify(i),h=crypto.createHash('sha256').update(tekst).digest('hex');if(h===d.hash)return true;
+  const fotos=[...new Set(Object.values(i.recepten).flatMap(r=>[...r.photos,...r.steps.flatMap(s=>s.photos)]))];d.fotos=isObj(d.fotos)?d.fotos:{};
+  for(const f of fotos)if(!d.fotos[f]&&fs.existsSync(path.join(BLOB,f))){const n='d/'+id+'-'+f.slice(0,32)+'.bin';await ghZet(n,slot(fs.readFileSync(path.join(BLOB,f)),d.sleutel,n));d.fotos[f]=1;bewaarDelen()}
+  const n='d/'+id+'.bin';await ghZet(n,slot(Buffer.from(tekst),d.sleutel,n));d.hash=h;d.bij=Date.now();delete d.fout;
+  for(const f of Object.keys(d.fotos))if(!fotos.includes(f)){await ghWeg('d/'+id+'-'+f.slice(0,32)+'.bin');delete d.fotos[f]}
+  bewaarDelen();return true}
+async function stopDeel(id){const d=delen[id];if(!d)return;await ghWeg('d/'+id+'.bin');for(const f of Object.keys(isObj(d.fotos)?d.fotos:{}))await ghWeg('d/'+id+'-'+f.slice(0,32)+'.bin');delete delen[id];bewaarDelen()}
+let paginaOk=false;async function zetPagina(){if(paginaOk)return;const a=await gh('GET','/contents/repository.yaml');if(a.s===200)throw new Fout(400,'Gebruik voor delen een aparte repository, niet die van de app zelf.');if(a.s!==404)throw ghFout(a);const i=await gh('GET','');if(i.s!==200)throw ghFout(i);await ghZet('index.html',fs.readFileSync(LEES));await ghZet('.nojekyll',Buffer.from('\n'));await ghZet('robots.txt',Buffer.from('User-agent: *\nDisallow: /\n'));paginaOk=true}
+/* Eén voor één, want GitHub weigert wijzigingen die tegelijk komen */
+let ghRij=Promise.resolve();const opBeurt=f=>{const p=ghRij.then(f);ghRij=p.catch(()=>{});return p};
+const deelUit=([id,d])=>({id,soort:d.soort,ref:d.ref,titel:d.titel,url:deelAdres()+'#'+id+'.'+d.sleutel,bij:d.bij||0,fout:d.fout||''});
+function deelNieuw({soort,ref,titel}){if(!deelKan)throw new Fout(503,'Delen is nog niet ingesteld.');if(!['recept','boek','alles'].includes(soort)||typeof ref!=='string'||ref.length>200||(soort==='alles')!==(ref===''))throw new Fout(400,'Ongeldige gegevens');
+  return opBeurt(async()=>{await zetPagina();let e=Object.entries(delen).find(([,d])=>d.soort===soort&&d.ref===ref);const nieuw=!e;if(nieuw){const d={soort,ref,titel:String(titel||'Kookschrift').slice(0,200),sleutel:crypto.randomBytes(32).toString('base64url'),sinds:Date.now()};if(!inhoud(d))throw new Fout(404,'Hier staan nog geen eigen recepten in om te delen.');const id=crypto.randomBytes(10).toString('hex');delen[id]=d;bewaarDelen();e=[id,d]}
+    await stuurDeel(e[0]);return deelUit(e)})}
+/* Wat je deelt blijft vanzelf bij: elk kwartier gaat alleen mee wat veranderd is */
+function ververs(){if(!deelKan||!Object.keys(delen).length)return;opBeurt(async()=>{await zetPagina();for(const id of Object.keys(delen)){try{if(!inhoud(delen[id])){await stopDeel(id);continue}await stuurDeel(id)}catch(e){if(delen[id]){delen[id].fout=e.message;bewaarDelen()}}}}).catch(e=>{for(const d of Object.values(delen))d.fout=e.message})}
+setTimeout(ververs,20000);setInterval(ververs,+process.env.DEEL_MS||9e5);
+
 /* ---------- Server ---------- */
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json','.png':'image/png','.woff2':'font/woff2'};
 const server=http.createServer(async(q,r)=>{try{
@@ -109,6 +145,9 @@ const server=http.createServer(async(q,r)=>{try{
   if(p==='/api/lijst'&&m==='POST'){const{items}=await json(q);if(!Array.isArray(items)||items.length>300)throw new Fout(400,'Ongeldige lijst');return ok(r,await naarLijst(items.map(x=>String(x).slice(0,200))))}
   if(p==='/api/claude'&&m==='POST')return ok(r,claude(await json(q,6e7)));
   if(g=p.match(/^\/api\/claude\/([\w-]{36})$/)){const t=taken.get(g[1]);if(!t)throw new Fout(404,'Taak onbekend');if(m==='DELETE'){t.c.abort();taken.delete(g[1]);return ok(r,{})}return ok(r,{klaar:t.klaar,text:t.text,kort:t.kort,fout:t.fout})}
+  if(p==='/api/deel'&&lezen)return ok(r,{kan:deelKan,items:Object.entries(delen).map(deelUit)});
+  if(p==='/api/deel'&&m==='POST')return ok(r,await deelNieuw(await json(q)));
+  if((g=p.match(/^\/api\/deel\/([0-9a-f]{20})$/))&&m==='DELETE'){if(!Object.hasOwn(delen,g[1]))throw new Fout(404,'Dit wordt al niet meer gedeeld.');await opBeurt(()=>stopDeel(g[1]));return ok(r,{})}
   if(!lezen)throw new Fout(405,'Kan niet');
   if(p==='/'||p==='/index.html'){r.writeHead(200,{'content-type':MIME['.html'],'cache-control':'no-cache','content-security-policy':CSP,...VEILIG});return r.end(INDEX)}
   const f=path.join(WWW,path.normalize(p));if(!f.startsWith(WWW+path.sep)||!MIME[path.extname(f)]||!fs.existsSync(f)||!fs.statSync(f).isFile())throw new Fout(404,'Niet gevonden');

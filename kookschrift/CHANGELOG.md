@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 1.3.0
+- Delen: maak een link naar één recept, een kookboek of al je recepten. Anderen kunnen meelezen en koken, zonder account en zonder iets te wijzigen
+- Wat je deelt blijft vanzelf bij, en je stopt ermee met één knop
+- Een link of boodschappenlijst kopiëren werkt nu ook zonder https
+
+Delen moet je één keer instellen, zie Documentatie.
+
 ## 1.2.0
 Beveiliging
 - Alleen de eigen scripts van de app mogen draaien en de pagina haalt niets meer van andere websites, ook geen lettertypen

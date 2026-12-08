@@ -10,3 +10,9 @@ configuration:
   timer_melding:
     name: Melding als een timer klaar is
     description: Een meldactie, bijvoorbeeld notify.mobile_app_ipad. Leeg laten is geen melding.
+  deel_repo:
+    name: GitHub-repository voor delen
+    description: Een aparte, openbare repository, bijvoorbeeld naam/kookschrift-delen. Alles wat erin komt is versleuteld.
+  github_token:
+    name: GitHub-sleutel voor delen
+    description: Fine-grained token met alleen toegang tot die ene repository, en alleen Contents op Read and write.

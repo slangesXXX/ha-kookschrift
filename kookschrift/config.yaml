@@ -1,5 +1,5 @@
 name: Kookschrift
-version: "1.2.0"
+version: "1.3.0"
 slug: kookschrift
 url: https://github.com/slangesXXX/ha-kookschrift
 description: Je eigen receptenboek met kookstand, timers en boodschappenlijst
@@ -20,8 +20,12 @@ options:
   claude_model: claude-sonnet-5-5
   boodschappenlijst: todo.shopping_list
   timer_melding: ""
+  deel_repo: ""
+  github_token: ""
 schema:
   anthropic_api_key: password?
   claude_model: str
   boodschappenlijst: str?
   timer_melding: str?
+  deel_repo: str?
+  github_token: password?

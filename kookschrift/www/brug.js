@@ -28,6 +28,6 @@ let st;const status=()=>st??=api('status').catch(e=>{st=undefined;throw e});cons
 async function bewaarBestand({filename,data}){const b=new Blob([data],{type:'application/json'});if(matchMedia('(pointer:coarse)').matches&&navigator.canShare)try{const f=new File([b],filename,{type:'application/json'});if(navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e?.name==='AbortError')throw e}
   const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 const C={db:async()=>{while(!data){await new Promise(ok=>setTimeout(ok,800));if(!data)await haal()}return db},assets:async()=>({upload:b=>api('foto',{method:'POST',body:b})}),sample:async()=>(await metStatus()).claude?sample:null,
- web:async()=>(await metStatus()).claude?{lees:async url=>(await post('pagina',{url})).tekst}:null,ha:async()=>(await metStatus()).ha?{lijst:items=>post('lijst',{items})}:null,downloads:async()=>({save:bewaarBestand})};
+ web:async()=>(await metStatus()).claude?{lees:async url=>(await post('pagina',{url})).tekst}:null,ha:async()=>(await metStatus()).ha?{lijst:items=>post('lijst',{items})}:null,downloads:async()=>({save:bewaarBestand}),deel:async()=>({stand:()=>api('deel'),maak:d=>post('deel',d),stop:id=>api('deel/'+id,{method:'DELETE'})})};
 window.claude={use:async n=>{await eerst;return C[n]?C[n]():null}};
 })();
