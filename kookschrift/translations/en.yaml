@@ -1,0 +1,12 @@
+configuration:
+  anthropic_api_key:
+    name: Anthropic API-sleutel
+    description: Nodig om recepten van foto's, links en tekst te lezen. Zonder sleutel werkt de rest gewoon.
+  claude_model:
+    name: Claude-model
+  boodschappenlijst:
+    name: Boodschappenlijst
+    description: De takenlijst in Home Assistant, bijvoorbeeld todo.shopping_list
+  timer_melding:
+    name: Melding als een timer klaar is
+    description: Een meldactie, bijvoorbeeld notify.mobile_app_ipad. Leeg laten is geen melding.
