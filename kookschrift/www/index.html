@@ -189,6 +189,8 @@ body:has(.kook:not([hidden])) .toast{bottom:auto;top:66px}
 body:has(main .vast) > .toast{bottom:calc(var(--dock) + 104px)}
 body{overflow-wrap:anywhere}.btn,.chip,.tab{overflow-wrap:normal}.oplijst .chip{overflow-wrap:anywhere;white-space:normal;height:auto;text-align:left}
 .oplijst{flex-wrap:wrap}.oplijst .chip{max-width:100%;flex:0 1 auto}
+
+.deelstand{font-weight:700;margin:12px 0 4px}.deelstand.goed::before{content:'✓ '}
 </style></head><body>
 <header class="kop" id="kop"></header><div class="melding" id="melding" role="status" hidden></div>
 <main id="main"><h1>Kookschrift</h1></main>
@@ -711,7 +713,9 @@ const nieuweStap=()=>({id:uid('s'),title:'',text:'',min:5,look:'',tip:'',ings:[]
 /* ---------- Delen ---------- */
 /* Zonder https staat de browser het klembord niet toe, dan gaat het op de ouderwetse manier */
 async function kopieer(t){try{await navigator.clipboard.writeText(t);return true}catch{}const e=document.createElement('textarea');e.value=t;e.style.cssText='position:fixed;opacity:0';(dlg.open?dlg:document.body).append(e);e.focus();e.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand('copy')}catch{}e.remove();return ok}
-function vDeel(x,nieuw){dialoog('‘'+x.titel+'’ delen',`<label class="veld"><span>Link</span><input id="deelurl" readonly value="${h(x.url)}" data-t="${h(x.titel)}"></label>${x.fout?`<p class="wacht">${h(x.fout)}</p>`:''}<p class="klein">${nieuw?'De allereerste link werkt soms pas na een minuut. ':''}Iedereen die de link heeft, kan meelezen. Stuur hem dus alleen naar wie je wilt.</p>`,`<button class="btn kaal gevaar" data-a="deelstop" data-id="${h(x.id)}">Stop met delen</button>${navigator.share?`<button class="btn" data-a="deelstuur">${ic('deel')}Versturen</button>`:''}<button class="btn pri" data-a="deelkopie">Kopieer link</button>`)}
+function vDeel(x){dialoog('‘'+x.titel+'’ delen',`<label class="veld"><span>Link</span><input id="deelurl" readonly value="${h(x.url)}" data-t="${h(x.titel)}"></label>${x.fout?`<p class="wacht">${h(x.fout)}</p>`:''}<p class="deelstand" id="deelstand" role="status"></p><p class="klein">Iedereen die de link heeft, kan meelezen. Stuur hem dus alleen naar wie je wilt.</p>`,`<button class="btn kaal gevaar" data-a="deelstop" data-id="${h(x.id)}">Stop met delen</button>${navigator.share?`<button class="btn" data-a="deelstuur">${ic('deel')}Versturen</button>`:''}<button class="btn pri" data-a="deelkopie">Kopieer link</button>`);
+  const el=$('#deelstand'),toon=l=>{el.className='deelstand '+(l?'goed':'wacht');el.textContent=l?'De link werkt.':'GitHub zet de pagina nog klaar. De eerste keer duurt dat meestal een paar minuten, soms tien. Tot die tijd opent de link niet. Je kunt dit venster sluiten.'};toon(x.live);
+  if(!x.live){const t=setInterval(async()=>{if(!el.isConnected||!dlg.open)return clearInterval(t);const l=(await deel.stand().catch(()=>null))?.items.find(y=>y.id===x.id)?.live;if(l&&el.isConnected){clearInterval(t);toon(true)}},4000)}}
 const vDeelUitleg=()=>dialoog('Delen instellen','<p>Om te kunnen delen heeft Kookschrift één keer een eigen plekje op GitHub nodig. Je Home Assistant blijft dicht: er komt alleen een versleutelde kopie op die pagina te staan.</p><p>De stappen staan in Home Assistant bij Kookschrift, op het tabblad Documentatie onder Delen.</p>');
 
 /* ---------- Acties ---------- */
@@ -756,7 +760,7 @@ const A={
  async deel(d){const r=d.s==='recept'?recept(d.id):null,b=d.s==='boek'?boeken().find(x=>x.id===d.id):null,naam=r?.title||b?.name||'Alle recepten';dialoog('Delen','<p>Even kijken…</p>');let s;try{s=await deel.stand()}catch(e){return dialoog('Delen',`<p>${h(e?.message||'Dit lukt nu niet.')}</p>`)}if(!s.kan)return vDeelUitleg();
   const al=s.items.find(x=>x.soort===d.s&&x.ref===d.id);if(al)return vDeel(al);
   dialoog('‘'+naam+'’ delen',`<p>Je krijgt een link. Iedereen met die link kan ${r?'dit recept':'deze recepten'} bekijken en ermee koken, zonder account en zonder iets te kunnen veranderen.</p><p class="klein">Wat mee gaat: ingrediënten, stappen en foto’s van het gerecht. Je notities, sterren en foto’s van het originele recept blijven thuis. Wijzig je later iets, dan verandert de gedeelde versie binnen een kwartier mee.</p>`,`<button class="btn" data-a="dicht">Annuleren</button><button class="btn pri" data-a="deelgo" data-s="${h(d.s)}" data-id="${h(d.id)}" data-t="${h(d.s==='alles'?'Kookschrift':naam)}">Maak een link</button>`)},
- async deelgo(d,b){b.disabled=true;b.textContent='Link wordt gemaakt…';try{if(d.s==='recept'&&!D.recepten.has(d.id)&&!await bewaar(recept(d.id)))throw 0;const x=await deel.maak({soort:d.s,ref:d.id,titel:d.t});if(b.isConnected)vDeel(x,true)}catch(e){if(b.isConnected){b.disabled=false;b.textContent='Maak een link'}toast(e?.message||'De link is niet gemaakt. Probeer het opnieuw.')}},
+ async deelgo(d,b){b.disabled=true;b.textContent='Link wordt gemaakt…';try{if(d.s==='recept'&&!D.recepten.has(d.id)&&!await bewaar(recept(d.id)))throw 0;const x=await deel.maak({soort:d.s,ref:d.id,titel:d.t});if(b.isConnected)vDeel(x)}catch(e){if(b.isConnected){b.disabled=false;b.textContent='Maak een link'}toast(e?.message||'De link is niet gemaakt. Probeer het opnieuw.')}},
  deelkopie(){kopieer($('#deelurl').value).then(x=>toast(x?'Link gekopieerd':'Selecteer de link en kopieer hem zelf'))},
  deelstuur(){navigator.share({title:$('#deelurl').dataset.t,url:$('#deelurl').value}).catch(()=>{})},
  deelstop(d){zeker('Stoppen met delen?','De link werkt dan binnen een paar minuten voor niemand meer. Deel je dit later opnieuw, dan krijg je een nieuwe link.','Stop met delen',async()=>{toast('Wordt gestopt…');try{await deel.stop(d.id);toast('Wordt niet meer gedeeld')}catch(e){toast(e?.message||'Stoppen lukte niet. Probeer het opnieuw.')}})},

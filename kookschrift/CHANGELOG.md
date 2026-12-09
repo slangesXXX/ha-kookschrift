@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.3.1
+- Delen: de app controleert zelf of GitHub de pagina al toont en zegt wanneer de link werkt. De eerste keer kan dat tot tien minuten duren
+- Links laten nooit meer een oude, bewaarde versie van de pagina zien
+
 ## 1.3.0
 - Delen: maak een link naar één recept, een kookboek of al je recepten. Anderen kunnen meelezen en koken, zonder account en zonder iets te wijzigen
 - Wat je deelt blijft vanzelf bij, en je stopt ermee met één knop

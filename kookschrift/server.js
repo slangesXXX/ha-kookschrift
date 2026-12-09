@@ -98,11 +98,15 @@ const DELF=path.join(DATA,'delen.json'),LEES=path.join(__dirname,'lezen.html'),R
 const deelKan=/^[\w-]{1,39}\/[\w.-]{1,100}$/.test(REPO)&&!!GHT;
 let delen={};try{const j=JSON.parse(fs.readFileSync(DELF,'utf8'));if(isObj(j))delen=j}catch{}
 const bewaarDelen=()=>{fs.writeFileSync(DELF+'.tmp',JSON.stringify(delen),{mode:0o600});fs.renameSync(DELF+'.tmp',DELF)};
-const deelAdres=()=>{const[o,n]=REPO.split('/'),h=o.toLowerCase()+'.github.io';return'https://'+h+'/'+(n.toLowerCase()===h?'':n+'/')};
+/* Het versienummer achter de link zorgt dat niemand een oude, bewaarde pagina te zien krijgt */
+const LEESV=blobSha0(fs.readFileSync(LEES));function blobSha0(b){return crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')}
+const deelAdres=()=>{if(process.env.DEEL_URL)return process.env.DEEL_URL;const[o,n]=REPO.split('/'),h=o.toLowerCase()+'.github.io';return'https://'+h+'/'+(n.toLowerCase()===h?'':n+'/')};
 const GHF={401:'De GitHub-sleutel klopt niet of is verlopen. Vul een nieuwe in bij de configuratie van Kookschrift.',403:'De GitHub-sleutel mag niet schrijven. Geef hem bij Contents de toegang Read and write.',404:'De GitHub-repository voor delen is niet gevonden. Controleer de naam, en of de sleutel er toegang toe heeft.'};
 async function gh(m,p,b){let r;try{r=await fetch(GH+'/repos/'+REPO+p,{method:m,headers:{authorization:'Bearer '+GHT,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28','user-agent':'kookschrift',...(b?{'content-type':'application/json'}:{})},body:b?JSON.stringify(b):undefined,signal:AbortSignal.timeout(60000)})}catch{throw new Fout(502,'GitHub is niet bereikbaar. Probeer het later opnieuw.')}return{s:r.status,j:await r.json().catch(()=>({}))}}
 const ghFout=x=>{console.error('GitHub:',x.s,String(x.j.message||'').slice(0,200));return new Fout(502,GHF[x.s]||'GitHub gaf een fout ('+x.s+'). Probeer het later opnieuw.')};
-const blobSha=b=>crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
+const blobSha=blobSha0;
+/* GitHub doet er de eerste keer tot tien minuten over om de pagina te tonen. Daarom kijken we zelf of hij er echt staat. */
+let live=false,keek=0;async function isLive(){if(live||Date.now()-keek<2500)return live;keek=Date.now();try{const x=await fetch(deelAdres()+'?v='+LEESV.slice(0,8)+'&t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(8000)});live=x.ok&&blobSha(Buffer.from(await x.arrayBuffer()))===LEESV}catch{}return live}
 async function ghZet(p,b){for(let i=0;i<3;i++){const n=await gh('GET','/contents/'+p);if(n.s===200&&n.j.sha===blobSha(b))return;if(n.s!==200&&n.s!==404)throw ghFout(n);const x=await gh('PUT','/contents/'+p,{message:'Bijgewerkt',content:b.toString('base64'),...(n.s===200?{sha:n.j.sha}:{})});if(x.s===200||x.s===201)return;if(x.s!==409&&x.s!==422)throw ghFout(x);await new Promise(ok=>setTimeout(ok,700))}throw new Fout(502,'GitHub was bezig. Probeer het opnieuw.')}
 async function ghWeg(p){const n=await gh('GET','/contents/'+p);if(n.s===404)return;if(n.s!==200)throw ghFout(n);const x=await gh('DELETE','/contents/'+p,{message:'Niet meer gedeeld',sha:n.j.sha});if(x.s!==200&&x.s!==404)throw ghFout(x)}
 /* Het pad telt mee in de versleuteling, dus bestanden zijn niet onderling te verwisselen */
@@ -121,10 +125,10 @@ async function stopDeel(id){const d=delen[id];if(!d)return;await ghWeg('d/'+id+'
 let paginaOk=false;async function zetPagina(){if(paginaOk)return;const a=await gh('GET','/contents/repository.yaml');if(a.s===200)throw new Fout(400,'Gebruik voor delen een aparte repository, niet die van de app zelf.');if(a.s!==404)throw ghFout(a);const i=await gh('GET','');if(i.s!==200)throw ghFout(i);await ghZet('index.html',fs.readFileSync(LEES));await ghZet('.nojekyll',Buffer.from('\n'));await ghZet('robots.txt',Buffer.from('User-agent: *\nDisallow: /\n'));paginaOk=true}
 /* Eén voor één, want GitHub weigert wijzigingen die tegelijk komen */
 let ghRij=Promise.resolve();const opBeurt=f=>{const p=ghRij.then(f);ghRij=p.catch(()=>{});return p};
-const deelUit=([id,d])=>({id,soort:d.soort,ref:d.ref,titel:d.titel,url:deelAdres()+'#'+id+'.'+d.sleutel,bij:d.bij||0,fout:d.fout||''});
+const deelUit=([id,d])=>({id,soort:d.soort,ref:d.ref,titel:d.titel,url:deelAdres()+'?v='+LEESV.slice(0,8)+'#'+id+'.'+d.sleutel,live,bij:d.bij||0,fout:d.fout||''});
 function deelNieuw({soort,ref,titel}){if(!deelKan)throw new Fout(503,'Delen is nog niet ingesteld.');if(!['recept','boek','alles'].includes(soort)||typeof ref!=='string'||ref.length>200||(soort==='alles')!==(ref===''))throw new Fout(400,'Ongeldige gegevens');
   return opBeurt(async()=>{await zetPagina();let e=Object.entries(delen).find(([,d])=>d.soort===soort&&d.ref===ref);const nieuw=!e;if(nieuw){const d={soort,ref,titel:String(titel||'Kookschrift').slice(0,200),sleutel:crypto.randomBytes(32).toString('base64url'),sinds:Date.now()};if(!inhoud(d))throw new Fout(404,'Hier staan nog geen eigen recepten in om te delen.');const id=crypto.randomBytes(10).toString('hex');delen[id]=d;bewaarDelen();e=[id,d]}
-    await stuurDeel(e[0]);return deelUit(e)})}
+    await stuurDeel(e[0]);await isLive();return deelUit(e)})}
 /* Wat je deelt blijft vanzelf bij: elk kwartier gaat alleen mee wat veranderd is */
 function ververs(){if(!deelKan||!Object.keys(delen).length)return;opBeurt(async()=>{await zetPagina();for(const id of Object.keys(delen)){try{if(!inhoud(delen[id])){await stopDeel(id);continue}await stuurDeel(id)}catch(e){if(delen[id]){delen[id].fout=e.message;bewaarDelen()}}}}).catch(e=>{for(const d of Object.values(delen))d.fout=e.message})}
 setTimeout(ververs,20000);setInterval(ververs,+process.env.DEEL_MS||9e5);
@@ -145,7 +149,7 @@ const server=http.createServer(async(q,r)=>{try{
   if(p==='/api/lijst'&&m==='POST'){const{items}=await json(q);if(!Array.isArray(items)||items.length>300)throw new Fout(400,'Ongeldige lijst');return ok(r,await naarLijst(items.map(x=>String(x).slice(0,200))))}
   if(p==='/api/claude'&&m==='POST')return ok(r,claude(await json(q,6e7)));
   if(g=p.match(/^\/api\/claude\/([\w-]{36})$/)){const t=taken.get(g[1]);if(!t)throw new Fout(404,'Taak onbekend');if(m==='DELETE'){t.c.abort();taken.delete(g[1]);return ok(r,{})}return ok(r,{klaar:t.klaar,text:t.text,kort:t.kort,fout:t.fout})}
-  if(p==='/api/deel'&&lezen)return ok(r,{kan:deelKan,items:Object.entries(delen).map(deelUit)});
+  if(p==='/api/deel'&&lezen){if(deelKan&&Object.keys(delen).length)await isLive();return ok(r,{kan:deelKan,items:Object.entries(delen).map(deelUit)})}
   if(p==='/api/deel'&&m==='POST')return ok(r,await deelNieuw(await json(q)));
   if((g=p.match(/^\/api\/deel\/([0-9a-f]{20})$/))&&m==='DELETE'){if(!Object.hasOwn(delen,g[1]))throw new Fout(404,'Dit wordt al niet meer gedeeld.');await opBeurt(()=>stopDeel(g[1]));return ok(r,{})}
   if(!lezen)throw new Fout(405,'Kan niet');

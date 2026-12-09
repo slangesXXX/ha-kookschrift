@@ -42,6 +42,7 @@ Dit doe je één keer en kost ongeveer vijf minuten. Je Home Assistant blijft di
 Gebruik niet de repository van de app zelf: wie dat token zou hebben, kan dan ook de app aanpassen.
 
 ## Delen gebruiken
+- De allereerste link werkt pas als GitHub de pagina heeft klaargezet. Dat duurt meestal een paar minuten, soms tien. De app laat zien wanneer het zover is.
 - Open een recept en kies Delen. In het overzicht staat Deel alles, en als je een kookboek kiest Deel dit kookboek.
 - Mee gaan ingrediënten, stappen en foto's van het gerecht. Notities, sterren en foto's van het originele recept niet.
 - Wijzigingen gaan binnen ongeveer een kwartier mee. De voorbeeldrecepten gaan alleen mee als je ze zelf hebt aangepast of los deelt.
