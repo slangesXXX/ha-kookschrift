@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.3.2
+- Werkt nu ook op oudere iPads en browsers (vanaf iOS 12). Daar bleef het scherm leeg met alleen "Kookschrift" bovenin
+
 ## 1.3.1
 - Delen: de app controleert zelf of GitHub de pagina al toont en zegt wanneer de link werkt. De eerste keer kan dat tot tien minuten duren
 - Links laten nooit meer een oude, bewaarde versie van de pagina zien
