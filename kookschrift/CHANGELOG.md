@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.3.3
+- De app laadt altijd de nieuwste versie van de koppeling met Home Assistant, ook als het apparaat een oude bewaard had
+- Fouten op een apparaat komen in het logboek van de app, zodat ze te vinden zijn
+- Nog meer ondersteuning voor oudere iPads
+
 ## 1.3.2
 - Werkt nu ook op oudere iPads en browsers (vanaf iOS 12). Daar bleef het scherm leeg met alleen "Kookschrift" bovenin
 

@@ -85,7 +85,7 @@ function naarTekst(h){const laag=h.toLowerCase(),weg=new Set(['script','style','
   const res=(rec?'Gegevens van het recept:\n'+rec+'\n\n':'')+tekst.slice(0,rec?12000:45000);if(res.length<200)throw new Fout(422,'Op deze pagina staat geen leesbare tekst. Plak het recept zelf.');return res}
 
 /* ---------- Claude: als taak op de achtergrond, want lezen kan een minuut duren ---------- */
-const taken=new Map();
+const taken=new Map();let logT=[];
 function claude({prompt,images=[],quick}){
   if(!OPT.anthropic_api_key)throw new Fout(503,'Geen sleutel');
   if(typeof prompt!=='string'||!prompt||prompt.length>2e5||!Array.isArray(images)||images.length>8||images.some(x=>typeof x!=='string'||!/^[A-Za-z0-9+/]+=*$/.test(x.slice(0,200))))throw new Fout(400,'Ongeldige gegevens');
@@ -149,6 +149,8 @@ const server=http.createServer(async(q,r)=>{try{
   if(p==='/api/lijst'&&m==='POST'){const{items}=await json(q);if(!Array.isArray(items)||items.length>300)throw new Fout(400,'Ongeldige lijst');return ok(r,await naarLijst(items.map(x=>String(x).slice(0,200))))}
   if(p==='/api/claude'&&m==='POST')return ok(r,claude(await json(q,6e7)));
   if(g=p.match(/^\/api\/claude\/([\w-]{36})$/)){const t=taken.get(g[1]);if(!t)throw new Fout(404,'Taak onbekend');if(m==='DELETE'){t.c.abort();taken.delete(g[1]);return ok(r,{})}return ok(r,{klaar:t.klaar,text:t.text,kort:t.kort,fout:t.fout})}
+  /* Meldingen van apparaten, zodat fouten op bijvoorbeeld een oude iPad in het logboek van de app staan */
+  if(p==='/api/log'&&m==='POST'){const j=await json(q,4000),nu=Date.now();logT=logT.filter(t=>nu-t<6e4);if(logT.length<30){logT.push(nu);console.log('Apparaat:',String(j.t).replace(/[^\x20-\x7e\u00a0-\u024f]/g,' ').slice(0,600),'|',String(j.ua).replace(/[^\x20-\x7e]/g,' ').slice(0,200))}return ok(r,{})}
   if(p==='/api/deel'&&lezen){if(deelKan&&Object.keys(delen).length)await isLive();return ok(r,{kan:deelKan,items:Object.entries(delen).map(deelUit)})}
   if(p==='/api/deel'&&m==='POST')return ok(r,await deelNieuw(await json(q)));
   if((g=p.match(/^\/api\/deel\/([0-9a-f]{20})$/))&&m==='DELETE'){if(!Object.hasOwn(delen,g[1]))throw new Fout(404,'Dit wordt al niet meer gedeeld.');await opBeurt(()=>stopDeel(g[1]));return ok(r,{})}

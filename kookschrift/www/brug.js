@@ -53,6 +53,7 @@
       rev = j.rev;
       for (const c of Object.keys(data)) if (!oud || JSON.stringify(oud[c]) !== JSON.stringify(data[c])) meld(c);
     } catch (e) {
+      if (!e.weg && window.KSLOG) KSLOG("laden: " + (e && (e.stack || e.message) || e));
       if (e.weg || !data) {
         mis++;
         stand();
