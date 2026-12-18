@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.3.4
+- Oudere iPads (iPadOS 16) laten je eigen recepten weer zien, ook in een gedeelde link. Daar bleven alleen de voorbeelden over, of stond er dat je kookschrift leeg was
+- Fouten van een apparaat komen met hun volledige melding in het logboek
+
 ## 1.3.3
 - De app laadt altijd de nieuwste versie van de koppeling met Home Assistant, ook als het apparaat een oude bewaard had
 - Fouten op een apparaat komen in het logboek van de app, zodat ze te vinden zijn

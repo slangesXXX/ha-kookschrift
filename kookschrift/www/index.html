@@ -200,7 +200,7 @@ body{overflow-wrap:anywhere}.btn,.chip,.tab{overflow-wrap:normal}.oplijst .chip{
 <input id="kiesfoto" type="file" accept="image/*" hidden><input id="kiesbest" type="file" accept=".pdf,.txt,.md,.html,.htm,image/*,application/pdf,text/plain,text/html" hidden><input id="kiesjson" type="file" accept=".json,application/json" hidden>
 <script>(function(){var n=0;function stuur(t){if(n++>8)return;try{var x=new XMLHttpRequest();x.open('POST','api/log');x.setRequestHeader('content-type','application/json');x.send(JSON.stringify({t:String(t).slice(0,600),ua:navigator.userAgent.slice(0,200)}))}catch(e){}}
 window.KSLOG=stuur;window.addEventListener('error',function(e){stuur((e.message||'fout')+' @ '+String(e.filename||'').split('/').pop().split('?')[0]+':'+e.lineno+':'+e.colno)});
-window.addEventListener('unhandledrejection',function(e){var r=e.reason;stuur('belofte: '+(r&&(r.stack||r.message)||r))});
+window.addEventListener('unhandledrejection',function(e){var r=e.reason;stuur('belofte: '+(r&&((r.name||'')+' '+(r.message||'')+' | '+(r.stack||''))||r))});
 setTimeout(function(){stuur('start: claude='+!!window.claude+' kaarten='+document.querySelectorAll('.kaart').length+' scherm='+innerWidth+'x'+innerHeight)},8000)})();</script><script src="brug.js?v=80ffbfd5"></script>
 <script>
 /* Voor oudere iPads en browsers: vult functies aan die daar nog ontbreken */
@@ -229,7 +229,8 @@ setTimeout(function(){stuur('start: claude='+!!window.claude+' kaarten='+documen
   document.addEventListener('keydown',function(e){if(e.key!=='Escape'&&e.key!=='Esc')return;var o=document.querySelector('dialog[open]');if(o){var c=document.createEvent('Event');c.initEvent('cancel',false,true);if(o.dispatchEvent(c))o.close()}});
 })();
 
-{
+/* Een functie in plaats van een los blok: Safari op iPadOS 16 zag variabelen in een los blok soms als nog niet klaar */
+(function(){
   let tekening2 = function(sc, kleur) {
     sc = sc || {};
     const key = JSON.stringify([sc, kleur]);
@@ -2638,6 +2639,6 @@ Vraag: ${v}`, { cache: false, onText: ({ text }) => {
   addEventListener("hashchange", () => setTimeout(vastS));
   teken2();
   start();
-}
+})();
 
 </script></body></html>

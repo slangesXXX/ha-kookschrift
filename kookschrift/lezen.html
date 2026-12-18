@@ -226,7 +226,8 @@ body{overflow-wrap:anywhere}.btn,.chip,.tab{overflow-wrap:normal}.oplijst .chip{
   document.addEventListener('keydown',function(e){if(e.key!=='Escape'&&e.key!=='Esc')return;var o=document.querySelector('dialog[open]');if(o){var c=document.createEvent('Event');c.initEvent('cancel',false,true);if(o.dispatchEvent(c))o.close()}});
 })();
 
-{
+/* Een functie in plaats van een los blok: Safari op iPadOS 16 zag variabelen in een los blok soms als nog niet klaar */
+(function(){
   let tekening2 = function(sc, kleur) {
     sc = sc || {};
     const key = JSON.stringify([sc, kleur]);
@@ -2635,6 +2636,6 @@ Vraag: ${v}`, { cache: false, onText: ({ text }) => {
   addEventListener("hashchange", () => setTimeout(vastS));
   teken2();
   start();
-}
+})();
 
 </script></body></html>
