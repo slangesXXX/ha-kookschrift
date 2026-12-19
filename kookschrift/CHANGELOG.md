@@ -1,5 +1,8 @@
 # Wijzigingen
 
+## 1.3.5
+- De gedeelde link werkt weer: in 1.3.4 bleef de leespagina leeg met alleen "Kookschrift" in beeld, omdat de beveiliging het script ervan blokkeerde
+
 ## 1.3.4
 - Oudere iPads (iPadOS 16) laten je eigen recepten weer zien, ook in een gedeelde link. Daar bleven alleen de voorbeelden over, of stond er dat je kookschrift leeg was
 - Fouten van een apparaat komen met hun volledige melding in het logboek
